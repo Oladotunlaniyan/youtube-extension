@@ -3,26 +3,15 @@
   let currentVideo = "";
   let currentVideoBookmarks = [];
 
-  chrome.runtime.onMessage.addListener((obj, sender, response) => {
+    chrome.runtime.onMessage.addListener((obj) => {
     const { type, value, videoId } = obj;
 
-    if (type === "NEW") {
-      currentVideo = videoId;
-      newVideoLoaded();
-    } else if (type === "PLAY") {
-      youtubePlayer.currentTime = value;
-    } else if (type === "DELETE") {
-      currentVideoBookmarks = currentVideoBookmarks.filter(
-        (b) => b.time !== value
-      );
-
-      chrome.storage.sync.set({
-        [currentVideo]: JSON.stringify(currentVideoBookmarks),
-      });
-
-      response(currentVideoBookmarks);
+    if (type === "NEW" && videoId) {
+        currentVideo = videoId;
+        newVideoLoaded();
     }
-  });
+    });
+
 
   const renderBookmarks = () => {
   const bookmarksContainer = document.getElementById("bookmarks");
@@ -96,6 +85,11 @@
   };
 
   const addNewBookmarkEventHandler = () => {
+    console.log("Bookmark clicked", currentVideo);
+     if (!currentVideo) {
+         console.warn("No videoId yet");
+        return;
+    }
     const currentTime = youtubePlayer.currentTime;
 
     const newBookmark = {
