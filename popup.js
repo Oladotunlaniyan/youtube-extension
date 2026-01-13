@@ -11,12 +11,21 @@ const addNewBookmark = (bookmarks, bookmark) => {
 
   setBookmarkAttributes("play", onPlay, controlsElement);
   setBookmarkAttributes("delete", onDelete, controlsElement);
+  setBookmarkAttributes("note", onAddNote, controlsElement);
 
   newBookmarkElement.id = "bookmark-" + bookmark.time;
   newBookmarkElement.className = "bookmark";
   newBookmarkElement.setAttribute("timestamp", bookmark.time);
 
   newBookmarkElement.appendChild(bookmarkTitleElement);
+  
+  if (bookmark.note) {
+    const noteElement = document.createElement("div");
+    noteElement.className = "bookmark-note";
+    noteElement.textContent = bookmark.note;
+    newBookmarkElement.appendChild(noteElement);
+  }
+  
   newBookmarkElement.appendChild(controlsElement);
   bookmarks.appendChild(newBookmarkElement);
 };
@@ -62,7 +71,43 @@ const onDelete = async e => {
   }, viewBookmarks);
 };
 
-const setBookmarkAttributes =  (src, eventListener, controlParentElement) => {
+const onAddNote = async e => {
+  const activeTab = await getActiveTabURL();
+  const bookmarkTime = e.target.parentNode.parentNode.getAttribute("timestamp");
+  const bookmarkElement = document.getElementById("bookmark-" + bookmarkTime);
+  
+  const queryParameters = activeTab.url.split("?")[1];
+  const urlParameters = new URLSearchParams(queryParameters);
+  const currentVideo = urlParameters.get("v");
+  
+  // Get current bookmarks
+  chrome.storage.sync.get([currentVideo], (data) => {
+    const currentVideoBookmarks = data[currentVideo] ? JSON.parse(data[currentVideo]) : [];
+    
+    // Find the bookmark
+    const bookmarkIndex = currentVideoBookmarks.findIndex(b => b.time == bookmarkTime);
+    
+    if (bookmarkIndex !== -1) {
+      const currentNote = currentVideoBookmarks[bookmarkIndex].note || "";
+      const newNote = prompt("Enter your note:", currentNote);
+      
+      if (newNote !== null) {
+        // Update the bookmark with the note
+        currentVideoBookmarks[bookmarkIndex].note = newNote;
+        
+        // Save to storage
+        chrome.storage.sync.set({
+          [currentVideo]: JSON.stringify(currentVideoBookmarks)
+        }, () => {
+          // Refresh the view
+          viewBookmarks(currentVideoBookmarks);
+        });
+      }
+    }
+  });
+};
+
+const setBookmarkAttributes = (src, eventListener, controlParentElement) => {
   const controlElement = document.createElement("img");
 
   controlElement.src = "assets/" + src + ".png";
